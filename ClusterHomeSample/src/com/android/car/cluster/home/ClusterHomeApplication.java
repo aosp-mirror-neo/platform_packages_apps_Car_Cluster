@@ -114,10 +114,7 @@ public final class ClusterHomeApplication extends Application {
                                 ((ClusterHomeActivityInterface) activity).isClusterInLightMode();
                     }
                     // Initialize before the first activity is created.
-                    if (!mIsInitialized) {
-                        mIsInitialized = true;
-                        initClusterHome();
-                    }
+                    initClusterHome();
                 }
 
                 @Override
@@ -126,6 +123,8 @@ public final class ClusterHomeApplication extends Application {
 
                 @Override
                 public void onActivityStarted(Activity activity) {
+                    Log.i(TAG, "onActivityStarted. Initialize ClusterHome if needed.");
+                    initClusterHome();
                 }
 
                 @Override
@@ -146,6 +145,9 @@ public final class ClusterHomeApplication extends Application {
 
                 @Override
                 public void onActivityDestroyed(Activity activity) {
+                    Log.i(TAG, "onActivityDestroyed. Reset mIsInitialized.");
+                    clearClusterHome();
+                    mIsInitialized = false;
                 }
             };
 
@@ -192,6 +194,13 @@ public final class ClusterHomeApplication extends Application {
                     + "Stopping ClusterHomeSample.");
             return;
         }
+
+        if (mIsInitialized) {
+            Log.i(TAG, "ClusterHome was already initialized.");
+            return;
+        }
+        mIsInitialized = true;
+
         // In the LIGHT mode, the HOME activity (DriverUI) takes care of everything, so we just
         // stay as the UI_TYPE_HOME, and do not need any logic to switch activities to different
         // types.
@@ -234,8 +243,7 @@ public final class ClusterHomeApplication extends Application {
         }
     }
 
-    @Override
-    public void onTerminate() {
+    private void clearClusterHome() {
         if (!mIsLightMode) {
             mCarInputManager.releaseInputEventCapture(DISPLAY_TYPE_INSTRUMENT_CLUSTER);
             mCarUserManager.removeListener(mUserLifecycleListener);
@@ -246,6 +254,11 @@ public final class ClusterHomeApplication extends Application {
                 Log.e(TAG, "remote exception from AM", e);
             }
         }
+    }
+
+    @Override
+    public void onTerminate() {
+        clearClusterHome();
         unregisterActivityLifecycleCallbacks(mActivityLifecycleCallbacks);
         super.onTerminate();
     }

@@ -244,6 +244,9 @@ public final class ClusterHomeApplication extends Application {
     }
 
     private void clearClusterHome() {
+        if (!mIsInitialized) {
+            return;
+        }
         if (!mIsLightMode) {
             mCarInputManager.releaseInputEventCapture(DISPLAY_TYPE_INSTRUMENT_CLUSTER);
             mCarUserManager.removeListener(mUserLifecycleListener);

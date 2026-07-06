@@ -227,13 +227,17 @@ public class ClusterOsDoubleActivity extends ComponentActivity {
     private final CarPropertyEventCallback mPropertyEventCallback = new CarPropertyEventCallback() {
         @Override
         public void onChangeEvent(CarPropertyValue carProp) {
-            int propertyId = carProp.getPropertyId();
-            if (propertyId == VENDOR_CLUSTER_REPORT_STATE) {
-                onClusterReportState((Object[]) carProp.getValue());
-            } else if (propertyId == VENDOR_CLUSTER_NAVIGATION_STATE) {
-                onClusterNavigationState((byte[]) carProp.getValue());
-            } else if (propertyId == VENDOR_CLUSTER_REQUEST_DISPLAY) {
-                onClusterRequestDisplay((Integer) carProp.getValue());
+            try {
+                int propertyId = carProp.getPropertyId();
+                if (propertyId == VENDOR_CLUSTER_REPORT_STATE) {
+                    onClusterReportState((Object[]) carProp.getValue());
+                } else if (propertyId == VENDOR_CLUSTER_NAVIGATION_STATE) {
+                    onClusterNavigationState((byte[]) carProp.getValue());
+                } else if (propertyId == VENDOR_CLUSTER_REQUEST_DISPLAY) {
+                    onClusterRequestDisplay((Integer) carProp.getValue());
+                }
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Error handling car property event: " + carProp, e);
             }
         }
 
@@ -247,13 +251,27 @@ public class ClusterOsDoubleActivity extends ComponentActivity {
         if (DBG) Log.d(TAG, "onClusterReportState: " + Arrays.toString(values));
         // CLUSTER_REPORT_STATE should have at least 11 elements, check vehicle/2.0/types.hal.
         if (values.length < 11) {
-            throw new IllegalArgumentException("Insufficient size of CLUSTER_REPORT_STATE");
+            Log.e(TAG, "Insufficient size of CLUSTER_REPORT_STATE: " + values.length);
+            return;
+        }
+        if (!(values[REPORT_STATE_MAIN_UI_INDEX] instanceof Integer)) {
+            Log.e(TAG, "Invalid type for main UI: " + values[REPORT_STATE_MAIN_UI_INDEX]);
+            return;
         }
         int mainUi = (Integer) values[REPORT_STATE_MAIN_UI_INDEX];
         int totalUiSize = values.length - REPORT_STATE_UI_AVAILABILITY_INDEX;
+        if (totalUiSize < 0) {
+            Log.e(TAG, "Invalid total UI size: " + totalUiSize);
+            return;
+        }
         mUiAvailability.resize(totalUiSize);
         for (int i = 0; i < totalUiSize; ++i) {
-            mUiAvailability.set(i, (Byte) values[i + REPORT_STATE_UI_AVAILABILITY_INDEX]);
+            Object availability = values[i + REPORT_STATE_UI_AVAILABILITY_INDEX];
+            if (availability instanceof Byte) {
+                mUiAvailability.set(i, (Byte) availability);
+            } else {
+                Log.e(TAG, "Invalid type for UI availability: " + availability);
+            }
         }
         selectUiButton(mainUi);
     }
@@ -344,12 +362,19 @@ public class ClusterOsDoubleActivity extends ComponentActivity {
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         Log.d(TAG, "onKeyDown: " + keyCode);
         if (keyCode == KeyEvent.KEYCODE_MENU) {
+            int numUis = mUiToButton.size();
+            if (numUis == 0) {
+                return true;
+            }
             int nextUi = mCurrentUi;
-            do {
-                nextUi = nextUi + 1;
-                if (nextUi >= mUiToButton.size()) nextUi = 0;
-            } while (mUiAvailability.get(nextUi) == 0);
-            switchUi(nextUi);
+            for (int i = 0; i < numUis; i++) {
+                nextUi = (nextUi + 1) % numUis;
+                if (nextUi < mUiAvailability.size() && mUiAvailability.get(nextUi) != 0) {
+                    switchUi(nextUi);
+                    return true;
+                }
+            }
+            Log.w(TAG, "No available UI found to switch to");
             return true;
         }
         return super.onKeyDown(keyCode, event);

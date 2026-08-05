@@ -20,7 +20,7 @@ import android.annotation.UiThread;
 import android.app.ActivityManager;
 import android.app.ActivityTaskManager.RootTaskInfo;
 import android.app.IActivityManager;
-import android.app.IProcessObserver;
+import android.app.ProcessObserver;
 import android.app.TaskStackListener;
 import android.content.ComponentName;
 import android.os.Handler;
@@ -61,7 +61,7 @@ public class ActivityMonitor {
     // Listeners of top activity changes, indexed by the displayId they are interested on.
     private final Map<Integer, Set<ActivityListener>> mListeners = new HashMap<>();
     private final Handler mHandler = new Handler();
-    private final IProcessObserver.Stub mProcessObserver = new IProcessObserver.Stub() {
+    private final ProcessObserver mProcessObserver = new ProcessObserver() {
         /**
          * Note: This function may sometimes be called from a background thread
          */
@@ -69,16 +69,6 @@ public class ActivityMonitor {
         public void onForegroundActivitiesChanged(int pid, int uid, boolean foregroundActivities) {
             notifyTopActivities();
         }
-
-        /**
-         * Note: This function may sometimes be called from a background thread
-         */
-        @Override
-        public void onForegroundServicesChanged(int pid, int uid, int serviceTypes) { }
-
-        @Override
-        public void onProcessStarted(int pid, int processUid, int packageUid, String packageName,
-                String processName) { }
 
         @Override
         public void onProcessDied(int pid, int uid) {
